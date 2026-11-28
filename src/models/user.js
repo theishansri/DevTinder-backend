@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
-
+const validator = require('validator');
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
 const userSchema = new mongoose.Schema({
     firstName:{
         type:String,
@@ -13,11 +15,21 @@ const userSchema = new mongoose.Schema({
         required:true,
         unique:true,
         lowercase:true,
-        trim:true
+        trim:true,
+        validate(value){
+            if(!validator.isEmail(value)){
+                throw new Error('Not a valid email');
+            }
+        }
     },
     password:{
         type:String,
-        required:true
+        required:true,
+        validate(value){
+            if(!validator.isStrongPassword(value)){
+                throw new Error('Not a strong password')
+            }
+        }
     },
     age:{
         type:Number
@@ -31,7 +43,12 @@ const userSchema = new mongoose.Schema({
         }
     },
     photoUrl:{
-        type:String
+        type:String,
+        validate(value){
+            if(!validator.isURL(value)){
+                throw new Error('not a valid url');
+            }
+        }
     },
     about:{
         type:String,
@@ -47,6 +64,17 @@ const userSchema = new mongoose.Schema({
     }
 },{timestamps:true});
 
+
+userSchema.methods.getJWT=async function(){
+    const token=await jwt.sign({_id:this._id},process.env.SECRET_KEY,{
+        expiresIn:'7d'
+    });
+    return token;
+}
+userSchema.methods.comparePassword=async function(password){
+    return await bcrypt.compare(password,this.password);
+};
+userSchema.index({firstName:1,lastName:1})
 const userModel = mongoose.model("User",userSchema);
 
 module.exports={

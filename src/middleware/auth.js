@@ -1,29 +1,26 @@
-const auth= function(req,res,next){
-    const token = req.body?.token || '';
-    console.log(req.body,123);
-    const isAuthenticated = token==='admin';
-    if(!isAuthenticated){
-        res.status(401).send({
-            message:'login failed'
-        })
-    }else{
-        next();
-    }
-}
+const jwt= require('jsonwebtoken');
+const {userModel:User} = require('../models/user');
 
-const user = function(req,res,next){
-    console.log(req.body,'12323');
-    const token = req.body?.token || '';
-    const isAuthenticated = token==='user';
-    if(!isAuthenticated){
-        res.status(401).send({
-            message:'login failed'
-        })
-    }else{
-        next();
+
+async function auth(req,res,next){
+    try{
+    const {token} = req.cookies;
+    if(!token){
+        res.status(401).send('Unauthorized user');
     }
+    const decodedValue = await jwt.verify(token,process.env.SECRET_KEY);
+    const {_id} = decodedValue;
+    const user = await User.findById({_id});
+    if(!user){
+        res.status(400).send('User not found');
+    }
+    req.user=user;
+    next();
+    }catch(err){
+        res.status(500).send('something went wrong'+err);
+    }
+
 }
 module.exports={
     auth,
-    user
 }
